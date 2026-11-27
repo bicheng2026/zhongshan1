@@ -1063,6 +1063,23 @@
           })();
         });
       });
+    },
+    /* 与 LocalLLM 同契约：companion / 面批 / 管理页都要用。
+       云模式 config 从 admin_config 读，但通道探测逻辑与本地版共享（detectFree/detectOfm）。 */
+    status: function (p) {
+      return CloudLLM.config().then(function (c) {
+        var which = p || c.provider;
+        return which === 'free' ? detectFree() : detectOfm();
+      });
+    },
+    isReady: function () {
+      return CloudLLM.config().then(function (c) {
+        if (c.provider === 'cloud') return true;
+        if (c.provider === 'free') return detectFree().then(function (s) { return !!s.online; });
+        if (c.provider === 'deepseek') return !!c.hasKey;
+        if (c.provider === 'ofm') return detectOfm().then(function (s) { return !!s.online; });
+        return false;
+      });
     }
   };
 
@@ -1074,7 +1091,37 @@
     auth: CloudAuth, db: CloudDB, file: CloudFile, llm: CloudLLM
   };
 
-  window.ZSBackend = CFG.enabled ? CloudBackend : LocalBackend;
+  /* ======================================================================
+   * 双域名分流（2026-11-27 主公拍板）
+   * 云端数据面 /.cloud/** 只放行「应用发布域名」这一个 Origin（实测 GitHub Pages
+   * 跨域预检 403，平台无多域名白名单接口）。因此按「当前页面是否与 endpoint 同源」
+   * 自动选后端：
+   *   - WorkBuddy 域名（location.origin === endpoint origin）→ 云后端，学习记录/试卷存云；
+   *   - GitHub Pages / file:// / localhost 等任何其他来源 → 本地后端，行为与启用前完全一致。
+   * 判据用「同源」而非字符串列表：换域名也不用手改，且无法被伪造的 location 绕过
+   * （SDK 服务端仍会独立校验 Origin，这里只是客户端选路）。任何取 origin 的异常都走本地。
+   * ===================================================================== */
+  function cloudEligible() {
+    if (!CFG.enabled) return false;
+    try {
+      if (typeof location === 'undefined' || !location.origin) return false;
+      var ep;
+      try { ep = new URL(CFG.endpoint); } catch (e) { return false; }
+      return location.origin === ep.origin;
+    } catch (e) { return false; }
+  }
+  var useCloud = cloudEligible();
+  window.ZSBackend = useCloud ? CloudBackend : LocalBackend;
   window.ZSBackend_LOCAL = LocalBackend;
   window.ZSBackend_CLOUD = CloudBackend;
+  /* 供界面标注当前链路用：'cloud' | 'local'；reason 便于排查为何没走云 */
+  window.ZSBackend.route = {
+    mode: useCloud ? 'cloud' : 'local',
+    enabled: !!CFG.enabled,
+    sameOrigin: (function () {
+      try { return !!CFG.endpoint && location.origin === new URL(CFG.endpoint).origin; }
+      catch (e) { return false; }
+    })(),
+    origin: (function () { try { return location.origin; } catch (e) { return ''; } })()
+  };
 })();
