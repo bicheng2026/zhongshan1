@@ -1,5 +1,5 @@
 /*
- * 中山一号 · 云后端开关（当前：关闭，跑本地全功能版）
+ * 中山一号 · 云后端开关（当前：已开启，学习记录/试卷存云端账号）
  * ---------------------------------------------------------------------------
  * 【上云零调试】切云只改本文件，页面与业务代码一行都不用动：
  *   1) 在 WorkBuddy 里为本应用开通云服务（弹窗由主公本人点同意），
@@ -12,12 +12,15 @@
  * enabled:false 时 SDK 完全不加载，0 资源点、0 云应用名额、0 消耗。
  * --------------------------------------------------------------------------- */
 window.ZS_CLOUD_CONFIG = {
-  enabled: false,
+  /* 2026-11-27 主公拍板启用云服务：学习记录/试卷落云端账号，换设备可读。
+     四值全部来自 workbuddy_cloud_service 的 publicConfig（复用应用 wbapp_Lbif0277qewd1Xu2mLp73z），
+     禁止硬编码域名、禁止从 location 推断。3 张表 + RLS 已在本应用数据库建好。 */
+  enabled: true,
 
-  endpoint: '',            // publicConfig.endpoint
-  publishableKey: '',      // publicConfig.publishableKey
-  oauthRelayBaseUrl: '',   // publicConfig.oauthRelayBaseUrl（web 端 OAuth / 回调必需）
-  applicationId: '',       // 发布复用同一个，勿另建
+  endpoint: 'https://zhongshan1.app.workbuddy.host',
+  publishableKey: 'wbpk_Lbif0277qewd1Xu2mLp73z_YxeslLw9CXm74hsQjgkC4RKNn4Zn6miF',
+  oauthRelayBaseUrl: 'https://www.workbuddy.cn/v2/as/genie-baas/oauth',
+  applicationId: 'wbapp_Lbif0277qewd1Xu2mLp73z',
 
   /* 多级 CDN 兜底（2026-11-05 实测：默认 cdn.jsdelivr.net 与 raw.githubusercontent 不通，
      fastly.jsdelivr.net / registry.npmmirror.com / unpkg.com / cdn.bootcdn.net 均 200）。
